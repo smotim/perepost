@@ -14,9 +14,22 @@ import (
 
 var errRejected = errors.New("платформа отклонила публикацию")
 
+const (
+	// publishAttempts limits retries of confirmed rejections such as 429.
+	publishAttempts = 5
+	// processingWait is how long to wait for MAX to process an uploaded
+	// attachment: transcoding a video can take minutes.
+	processingWait = 10 * time.Minute
+	// processingPause caps the growing pause between processing checks.
+	processingPause = 30 * time.Second
+)
+
 type publishError struct {
 	message string
 	delay   time.Duration // positive only when the platform confirms a retry is safe
+	// processing marks an attachment the platform has not processed yet.
+	// Such retries are limited by processingWait instead of publishAttempts.
+	processing bool
 }
 
 func (e *publishError) Error() string { return e.message }
@@ -36,17 +49,31 @@ func definitivelyRejected(status int) bool {
 
 // retryPublish repeats only explicit rejections. A lost response or a 5xx
 // might follow a successful publication and must go to the delivery journal.
+// Pauses grow 2, 4, 8, 16 seconds; an attachment still being processed is
+// checked every 30 seconds after that until processingWait runs out.
 func retryPublish(ctx context.Context, fn func() ([]string, error)) ([]string, error) {
+	deadline := time.Now().Add(processingWait)
+	rejected := 0
 	for attempt := 1; ; attempt++ {
 		ids, err := fn()
 		known, ok := errors.AsType[*publishError](err)
-		if !ok || known.delay <= 0 || attempt == 5 {
+		if !ok || known.delay <= 0 {
 			return ids, err
 		}
+		pause := max(known.delay, time.Duration(1<<min(attempt, 5))*time.Second)
+		if known.processing {
+			pause = min(pause, processingPause)
+			if time.Now().Add(pause).After(deadline) {
+				return ids, err
+			}
+		} else if rejected++; rejected == publishAttempts {
+			return ids, err
+		}
+		slog.Warn("повтор публикации", "attempt", attempt, "pause", pause, "err", err)
 		select {
 		case <-ctx.Done():
 			return ids, err
-		case <-time.After(max(known.delay, time.Duration(1<<attempt)*time.Second)):
+		case <-time.After(pause):
 		}
 	}
 }

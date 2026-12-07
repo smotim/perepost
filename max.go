@@ -300,9 +300,9 @@ func (m *maxClient) send(ctx context.Context, chatID int64, html string, attachm
 		message := fmt.Sprintf("MAX ответил %s: %s", resp.Status, apiErr.Error())
 		switch {
 		case resp.StatusCode == http.StatusTooManyRequests:
-			return nil, &publishError{message, rateLimitDelay(resp.Header.Get("Retry-After"))}
+			return nil, &publishError{message: message, delay: rateLimitDelay(resp.Header.Get("Retry-After"))}
 		case definitivelyRejected(resp.StatusCode) && apiErr.IsAttachmentNotReady():
-			return nil, &publishError{message, 2 * time.Second}
+			return nil, &publishError{message: message, delay: 2 * time.Second, processing: true}
 		case definitivelyRejected(resp.StatusCode):
 			return nil, &publishError{message: message}
 		default:

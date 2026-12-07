@@ -81,7 +81,7 @@ func (t telegramAPI) call(ctx context.Context, method string, payload any, files
 		message := fmt.Sprintf("Telegram ответил %s: %s", resp.Status, reply.Description)
 		switch {
 		case reply.ErrorCode == http.StatusTooManyRequests && resp.StatusCode < 500:
-			return &publishError{message, rateLimitDelay(strconv.Itoa(reply.Parameters.RetryAfter))}
+			return &publishError{message: message, delay: rateLimitDelay(strconv.Itoa(reply.Parameters.RetryAfter))}
 		case definitivelyRejected(reply.ErrorCode) && resp.StatusCode < 500:
 			return &publishError{message: message}
 		default:

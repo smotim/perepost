@@ -419,7 +419,7 @@ func (m *maxClient) mutateMessage(ctx context.Context, method string, chatID int
 		_ = json.NewDecoder(resp.Body).Decode(&failure)
 		message := fmt.Sprintf("MAX ответил %s: %v", resp.Status, failure)
 		if resp.StatusCode == http.StatusTooManyRequests {
-			return &publishError{message, rateLimitDelay(resp.Header.Get("Retry-After"))}
+			return &publishError{message: message, delay: rateLimitDelay(resp.Header.Get("Retry-After"))}
 		}
 		if definitivelyRejected(resp.StatusCode) {
 			return &publishError{message: message}
