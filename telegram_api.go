@@ -26,8 +26,9 @@ type telegramAPI struct {
 
 func noRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 
-// Only two calls need lower-level access: getUpdates acknowledges an offset
-// before the SDK handler runs, and SDK uploads buffer the entire multipart body.
+// Only two calls need lower-level access: the SDK confirms a polled update to
+// Telegram once a handler takes it, not once the post is saved to the queue,
+// and SDK uploads buffer the entire multipart body.
 func (t telegramAPI) call(ctx context.Context, method string, payload any, files []maxFile, result any) error {
 	data, err := json.Marshal(payload)
 	if err != nil {
