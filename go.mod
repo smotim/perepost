@@ -19,7 +19,10 @@ require (
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.2.2 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
-	modernc.org/libc v1.81.2 // indirect
+	// libc and memory: exactly the versions in modernc.org/sqlite's go.mod
+	// (see "Fragile modernc.org/libc dependency" in its docs), so "go get -u"
+	// must not raise them on its own.
+	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
-	modernc.org/memory v1.13.0 // indirect
+	modernc.org/memory v1.12.1 // indirect
 )
