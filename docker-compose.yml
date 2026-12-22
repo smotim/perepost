@@ -24,8 +24,9 @@ services:
 
   # Own Bot API server: files up to 2 GB instead of 20 MB. Starts only with
   # COMPOSE_PROFILES=bot-api in .env (see README, "Видео больше 20 МБ").
+  # Pinned by digest: this server sees the bot token and every file.
   telegram-bot-api:
-    image: aiogram/telegram-bot-api:latest
+    image: aiogram/telegram-bot-api:10.5@sha256:9ddf7ae4b0858c73d838571a922d53f012aa6fe58e10100348d6c8780f4ed2a0
     profiles: [bot-api]
     restart: unless-stopped
     environment:
