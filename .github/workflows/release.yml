@@ -32,7 +32,7 @@ jobs:
         with:
           # An exact version, not "~> v2": this job holds contents: write and
           # builds what users download. Bump together with ci.yml.
-          version: v2.20.6
+          version: v2.20.7
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
