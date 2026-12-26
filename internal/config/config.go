@@ -15,7 +15,7 @@ import (
 	"strconv"
 	"strings"
 
-	"go.yaml.in/yaml/v3"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/smotim/perepost/internal/post"
 )
@@ -56,16 +56,24 @@ func (c Config) ReceivesFrom(platform post.Platform) bool {
 
 var validWebhookSecret = regexp.MustCompile(`^[a-zA-Z0-9_-]{16,256}$`)
 
+// mistake is something wrong with a route, on a line of the file.
+type mistake struct {
+	line int
+	text string
+}
+
+func (m mistake) Error() string { return fmt.Sprintf("строка %d: %s", m.line, m.text) }
+
 func (r *Route) UnmarshalYAML(node *yaml.Node) error {
 	if node.Kind != yaml.MappingNode {
-		return fmt.Errorf("строка %d: нужен объект маршрута", node.Line)
+		return mistake{node.Line, "нужен объект маршрута"}
 	}
 	platforms := [2]post.Platform{post.Telegram, post.MAX}
 	seen := map[string]bool{}
 	for i := 0; i < len(node.Content); i += 2 {
 		key, value := node.Content[i].Value, node.Content[i+1]
 		if seen[key] {
-			return fmt.Errorf("строка %d: поле %q повторяется", value.Line, key)
+			return mistake{value.Line, fmt.Sprintf("поле %q повторяется", key)}
 		}
 		seen[key] = true
 		var err error
@@ -85,14 +93,14 @@ func (r *Route) UnmarshalYAML(node *yaml.Node) error {
 		case "to":
 			err = decodeEndpoint(value, &r.To, &platforms[1])
 		default:
-			return fmt.Errorf("строка %d: неизвестное поле %q", value.Line, key)
+			return mistake{value.Line, fmt.Sprintf("неизвестное поле %q", key)}
 		}
 		if err != nil {
 			return err
 		}
 	}
 	if platforms[0] == platforms[1] {
-		return fmt.Errorf("строка %d: from и to должны быть на разных платформах", node.Line)
+		return mistake{node.Line, "from и to должны быть на разных платформах"}
 	}
 	r.Origin = platforms[0]
 
@@ -116,11 +124,11 @@ func decodeEndpoint(node *yaml.Node, channels *Refs, p *post.Platform) error {
 			}
 			seenChannels = true
 		default:
-			return fmt.Errorf("строка %d: неизвестное или повторное поле %q", value.Line, key)
+			return mistake{value.Line, fmt.Sprintf("неизвестное или повторное поле %q", key)}
 		}
 	}
 	if !seenPlatform || (*p != post.Telegram && *p != post.MAX) {
-		return fmt.Errorf("строка %d: platform должен быть telegram или max", node.Line)
+		return mistake{node.Line, "platform должен быть telegram или max"}
 	}
 
 	return nil
@@ -145,7 +153,7 @@ func (r *Refs) UnmarshalYAML(node *yaml.Node) error {
 		return nil
 	}
 
-	return fmt.Errorf("строка %d: нужен канал или список каналов", node.Line)
+	return mistake{node.Line, "нужен канал или список каналов"}
 }
 
 // Load reads and checks the settings.
@@ -254,7 +262,14 @@ func loadRoutes(path, telegramChannel, maxChannel string) ([]Route, error) {
 	}
 	decoder := yaml.NewDecoder(bytes.NewReader(data))
 	decoder.KnownFields(true) // a typo like "form:" must not silently drop a route
-	if err := decoder.Decode(&file); err != nil && !errors.Is(err, io.EOF) {
+	err = decoder.Decode(&file)
+	if wrapped, ok := errors.AsType[*yaml.LoadError](err); ok {
+		// yaml adds the line the route starts on, a mistake names its own
+		if own, ok := errors.AsType[mistake](wrapped); ok {
+			err = own
+		}
+	}
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
 	if len(file.Routes) == 0 {
