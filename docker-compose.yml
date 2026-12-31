@@ -26,7 +26,7 @@ services:
   # COMPOSE_PROFILES=bot-api in .env (see README, "Видео больше 20 МБ").
   # Pinned by digest: this server sees the bot token and every file.
   telegram-bot-api:
-    image: aiogram/telegram-bot-api:10.5@sha256:ac93019bceec3cec676fbefe1b90e06524b581d7c9305e3dced22b53a4b444e8
+    image: aiogram/telegram-bot-api:10.5@sha256:4e7a501c1541ea558dc5302dd5f50df9e3a804c84ba0ac5039e2b713764018fc
     profiles: [bot-api]
     restart: unless-stopped
     environment:
