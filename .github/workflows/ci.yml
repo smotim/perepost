@@ -67,3 +67,6 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: false
+          cache-from: type=gha
+          # Only main saves: a pull request reads its layers and would upload ones nobody reuses.
+          cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,mode=max' || '' }}
